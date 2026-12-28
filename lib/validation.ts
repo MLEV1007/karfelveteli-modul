@@ -141,6 +141,15 @@ export const dateOnlySchema = z
   .optional()
   .refine((val) => !val || isValidDateOnly(val), "Hiányos vagy érvénytelen dátum")
 
+// Évjárat: a felső határ a következő naptári év (az új modellévű autók már az előző évben
+// megjelennek). A határ minden ellenőrzéskor frissen számolódik, nem a modul betöltésekor,
+// így évváltáskor sem újraindítás, sem kódmódosítás nem kell.
+export const vehicleYearSchema = z.coerce
+  .number()
+  .min(1970)
+  .refine((year) => year <= new Date().getFullYear() + 1, "Az évjárat legfeljebb a következő év lehet")
+  .optional()
+
 const vehicleCategorySchema = z.enum(VEHICLE_CATEGORY_VALUES, {
   errorMap: () => ({ message: "Válassza ki a jármű kategóriáját" }),
 })
@@ -206,7 +215,7 @@ const damageReportObjectSchema = z.object({
   vehiclePlate: z.string().min(3, "Rendszám minimum 3 karakter"),
   vehicleMake: z.string().min(1, "Gyártmány kötelező"),
   vehicleModel: z.string().min(1, "Típus kötelező"),
-  vehicleYear: z.coerce.number().min(1970).max(2026).optional(),
+  vehicleYear: vehicleYearSchema,
   vehicleVin: vinSchema,
   liableParty: z.enum(["own", "other", "both"], {
     errorMap: () => ({ message: "Válasszon felelős felet" }),
