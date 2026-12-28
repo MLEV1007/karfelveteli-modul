@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test"
 
 // E2E tesztek az aláírás-komponenshez és a beküldés-újrapróbáláshoz.
 // A /api/* végpontokat a tesztek page.route-tal mockolják, ezért NEM kell éles adatbázis,
-// Supabase, Resend vagy Upstash. A webServer alá csak hamis, lokális értékek kerülnek
+// Supabase vagy Resend. A webServer alá csak hamis, lokális értékek kerülnek
 // (a futtatás idejére, a folyamat környezetébe) — titok nem kerül fájlba.
 const PORT = Number(process.env.E2E_PORT ?? 3100)
 const FAKE_GEMINI_PORT = PORT + 1

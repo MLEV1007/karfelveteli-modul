@@ -32,7 +32,7 @@ export function badOrigin(req: NextRequest): NextResponse | null {
     : scanError("ERVENYTELEN", 403)
 }
 
-/** Váratlan (pl. Redis-) hiba: egységes 503, a részletek nélkül naplózva. */
+/** Váratlan (pl. adatbázis-) hiba: egységes 503, a részletek nélkül naplózva. */
 export function guarded<A extends unknown[]>(name: string, handler: (...args: A) => Promise<NextResponse>) {
   return async (...args: A): Promise<NextResponse> => {
     try {

@@ -255,3 +255,14 @@ model AdminAuditLog {
   @@index([createdAt])
   @@index([reportId])
 }
+
+// Lejáró, ideiglenes adatok: kérésszámlálók (lib/ratelimit.ts) és okmányfotós munkamenetek
+// (lib/okmany/store.ts, titkosítva). A lejárt sorokat a kód nem olvassa ki, és menet közben törli.
+model TempEntry {
+  key       String   @id
+  count     Int      @default(0)
+  fields    Json     @default("{}")
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}

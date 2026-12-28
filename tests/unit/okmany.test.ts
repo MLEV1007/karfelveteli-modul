@@ -4,7 +4,6 @@ import { buildFormPatch, buildProposals, buildUndoPatch, sameValue } from "../..
 import { containsPersonalId, normalizeDate, normalizeFields, normalizePersonName, normalizePlate } from "../../lib/okmany/normalize"
 import { evaluateAnswer } from "../../lib/okmany/evaluate"
 import { buildPrompt, buildResponseSchema } from "../../lib/okmany/gemini"
-import { RedisScanStore } from "../../lib/okmany/store"
 import { SCAN_SLOTS, SLOT_INFO, slotsForPlan } from "../../lib/okmany/slots"
 
 const NOW = new Date("2026-12-28T10:00:00Z")
@@ -129,11 +128,4 @@ test("a prompt és a séma minden fotónál pontosan a kért mezőket tartalmazz
     assert.ok(!buildPrompt(slot).includes("undefined"), slot)
     assert.deepEqual(Object.keys(buildResponseSchema(slot).properties.mezok.properties), SLOT_INFO[slot].fields)
   }
-})
-
-test("Redis-tár: a kliens lapos tömbválaszából objektum lesz, az üres hash = nincs munkamenet", async () => {
-  const store = (reply: unknown) => new RedisScanStore({ hgetall: async () => reply } as never)
-  assert.deepEqual(await store(["meta", "{}", "claim", "123"]).getAll("a"), { meta: "{}", claim: "123" })
-  assert.equal(await store([]).getAll("a"), null)
-  assert.equal(await store(null).getAll("a"), null)
 })

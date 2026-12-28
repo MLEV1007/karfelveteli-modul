@@ -1,4 +1,4 @@
-// Kliens IP meghatározása (tiszta függvény, külön fájlban, hogy DB / Redis import nélkül tesztelhető legyen).
+// Kliens IP meghatározása (tiszta függvény, külön fájlban, hogy DB import nélkül tesztelhető legyen).
 import type { NextRequest } from "next/server"
 
 /**

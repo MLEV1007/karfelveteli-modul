@@ -2,5 +2,5 @@
 # prisma.ts       – Prisma client singleton
 # supabase.ts     – Supabase client (storage feltöltés)
 # validations.ts  – Zod sémák (DamageReportSchema)
-# ratelimit.ts    – @upstash/ratelimit konfiguráció
+# ratelimit.ts    – kérésszámláló (Postgres)
 # pdf.ts          – @react-pdf/renderer dokumentum sablon
