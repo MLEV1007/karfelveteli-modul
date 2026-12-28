@@ -74,13 +74,28 @@ test("fotólista: tulajdonos vezetett / más vezetett / cég", () => {
   assert.deepEqual(slotsForPlan(company), ["forgalmi_1", "forgalmi_2", "vezeto_jogositvany", "vezeto_lakcim"])
 })
 
-test("kiértékelés: rossz okmány, azonosítós oldal, minőség", () => {
+test("kiértékelés: rossz okmány, minőség", () => {
   const ans = (tipus: string, minoseg: string, mezok = {}) => ({ tipus, minoseg, mezok }) as never
   assert.deepEqual(evaluateAnswer("forgalmi_1", ans("jogositvany", "jo"), "MAGANSZEMELY"), { ok: false, code: "ROSSZ_OKMANY", detected: "jogositvany" })
-  assert.deepEqual(evaluateAnswer("tulaj_lakcim", ans("lakcim_azonosito_oldal", "jo", { ownerAddress: v("Tata") }), "MAGANSZEMELY"), { ok: false, code: "AZONOSITO_OLDAL" })
   assert.equal((evaluateAnswer("tulaj_szemelyi", ans("szemelyi", "csillogo"), "MAGANSZEMELY") as { code: string }).code, "CSILLOG")
   const half = evaluateAnswer("tulaj_szemelyi", ans("szemelyi", "homalyos", { ownerName: v("Minta János") }), "MAGANSZEMELY")
   assert.ok(half.ok && half.fields.ownerName?.confidence === "ellenorizendo")
+})
+
+test("lakcímkártya: a kiolvasott cím dönt, nem a modell típus-tippje", () => {
+  const ans = (tipus: string, minoseg: string, cim: string | null) =>
+    evaluateAnswer("tulaj_lakcim", { tipus, minoseg, mezok: { ownerAddress: { ertek: cim, biztossag: "magas" } } } as never, "MAGANSZEMELY")
+  const cim = "2890 Tata, Minta utca 1."
+  const good = ans("lakcimkartya", "jo", cim)
+  assert.ok(good.ok && good.fields.ownerAddress?.confidence === "biztos")
+  for (const tipus of ["szemelyi", "mas"]) {
+    const r = ans(tipus, "jo", cim)
+    assert.ok(r.ok && r.fields.ownerAddress?.confidence === "ellenorizendo", tipus)
+  }
+  assert.deepEqual(ans("lakcimkartya", "jo", null), { ok: false, code: "NINCS_LAKCIM" })
+  assert.deepEqual(ans("lakcimkartya", "jo", "1 800203 1234"), { ok: false, code: "NINCS_LAKCIM" }, "a személyi azonosító nem cím")
+  assert.deepEqual(ans("lakcimkartya", "homalyos", null), { ok: false, code: "OLVASHATATLAN" })
+  assert.deepEqual(ans("forgalmi", "jo", cim), { ok: false, code: "ROSSZ_OKMANY", detected: "forgalmi" })
 })
 
 test("összefésülés: a személyi az elsődleges, az eltérés jelezve van", () => {
