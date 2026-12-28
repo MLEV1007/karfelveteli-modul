@@ -19,6 +19,15 @@ const nextConfig = {
       { source: "/admin", headers: adminSecurityHeaders },
       { source: "/admin/:path((?!munkalap(?:/|$)).*)", headers: adminSecurityHeaders },
       { source: "/api/admin/:path*", headers: adminSecurityHeaders },
+      // Okmányfotózás: a QR-kódból nyíló oldal és API-k nem gyorsítótárazhatók, nem keretezhetők, nem indexelhetők
+      ...["/okmany/:path*", "/api/okmany/:path*"].map((source) => ({
+        source,
+        headers: [
+          ...adminSecurityHeaders,
+          { key: "Cache-Control", value: "no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
       {
         source: "/edit/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],

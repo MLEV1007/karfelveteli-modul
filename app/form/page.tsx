@@ -38,6 +38,7 @@ const Step7Signature = dynamic(
 )
 import Card from "@/components/ui/Card"
 import Button from "@/components/ui/Button"
+import DocumentFillPanel from "@/components/okmany/DocumentFillPanel"
 import { logClientEvent } from "@/lib/clientLog"
 import { clearDraft, generateClientRequestId, loadDraft, saveDraft, type DraftState } from "@/lib/draft"
 
@@ -239,6 +240,12 @@ export default function FormPage() {
         return next
       })
     }
+  }
+
+  // Okmányfotóból jóváhagyott adatok átvétele (és visszavonása) egy lépésben
+  const applyPatch = (patch: Record<string, unknown>) => {
+    setFormData((prev) => ({ ...prev, ...(patch as Partial<FormData>) }))
+    setErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => !(key in patch))))
   }
 
   const validateStep = (): boolean => {
@@ -639,6 +646,11 @@ export default function FormPage() {
               )}
             </div>
           )}
+
+          {/* Lépésváltáskor is a helyén marad (csak rejtve), hogy a telefonos kapcsolat ne szakadjon meg */}
+          <div hidden={currentStep !== 1}>
+            <DocumentFillPanel form={formData as unknown as Record<string, unknown>} onApply={applyPatch} />
+          </div>
 
           {renderStep()}
 
