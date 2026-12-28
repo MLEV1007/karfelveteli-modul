@@ -165,7 +165,7 @@ export default function DocumentFillPanel({ form, onApply }: DocumentFillPanelPr
   }
 
   const title = {
-    card: "Gyorsabb kitöltés okmányfotóval",
+    card: "Automatikus kitöltés okmányfotó alapján",
     setup: "Mit kell lefotózni?",
     capture: direct ? "Okmányok fotózása" : "Fotózás telefonnal",
     review: "Ellenőrizze az adatokat",
@@ -190,8 +190,9 @@ export default function DocumentFillPanel({ form, onApply }: DocumentFillPanelPr
       {phase === "card" && (
         <>
           <p className="text-sm text-gray-700 dark:text-gray-300">
-            Fotózza le a forgalmit és az igazolványokat{touch ? "" : " a telefonjával"}, és mi kiolvassuk az adatokat. Ön ellenőrzi
-            őket, mielőtt az űrlapba kerülnek. Ha inkább kézzel töltené ki, folytassa lejjebb.
+            Fotózza le {touch ? "" : "telefonjával "}a forgalmi engedélyt és a szükséges igazolványokat, a rendszer pedig
+            automatikusan kitölti az űrlap megfelelő mezőit. A kiolvasott adatokat átvétel előtt ellenőrizheti és
+            módosíthatja. Az űrlap kézzel is kitölthető.
           </p>
           <Button
             onClick={() => {
@@ -233,20 +234,19 @@ export default function DocumentFillPanel({ form, onApply }: DocumentFillPanelPr
               name="okm-consent"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              label={
-                <>
-                  <strong>
-                    Elfogadom, hogy az egyszerűbb és gyorsabb ügyintézés érdekében a rendszer mesterséges intelligenciát (AI)
-                    használ.
-                  </strong>{" "}
-                  Hozzájárulok, hogy a lefotózott okmányokat a Google Gemini szolgáltatása kiolvassa. A képet nem mentjük el. A Google a képet és a kiolvasott adatot legfeljebb 55 napig megőrizheti visszaélések kiszűrésére. A
-                  fotózás önkéntes, az adatok kézzel is megadhatók. Más személy okmányát csak az ő beleegyezésével fotózom le.{" "}
-                  <a href="https://www.m1szerviztata.hu/adatkezeles/" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 dark:text-blue-300">
-                    Adatkezelési tájékoztató
-                  </a>
-                </>
-              }
+              label="Elfogadom, hogy a gyorsabb és egyszerűbb ügyintézés érdekében a rendszer mesterséges intelligenciát (AI) alkalmaz, és hozzájárulok, hogy a lefotózott okmányok adatait a Google Gemini szolgáltatás kiolvassa. Más személy okmányát kizárólag az érintett hozzájárulásával fotózom le."
             />
+            <div className="mt-3 pb-2 text-xs text-gray-600 dark:text-gray-400">
+              <p className="font-semibold">Tudnivalók az adatkezelésről</p>
+              <ul className="mt-1 list-disc pl-5 flex flex-col gap-1">
+                <li>Az okmányokról készült képeket nem tároljuk.</li>
+                <li>A Google a képeket és a kiolvasott adatokat a visszaélések kiszűrése érdekében legfeljebb 55 napig őrizheti meg.</li>
+                <li>A fotózás önkéntes, az adatok kézzel is megadhatók.</li>
+              </ul>
+              <a href="https://www.m1szerviztata.hu/adatkezeles/" target="_blank" rel="noopener noreferrer" className="mt-2 inline-block underline text-blue-700 dark:text-blue-300">
+                Adatkezelési tájékoztató
+              </a>
+            </div>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button onClick={begin} loading={busy}>

@@ -7,8 +7,7 @@ import { SLOT_INFO, type DocKind, type ScanErrorCode, type ScanSlot, type Scanne
 const KIND_OF: Record<ScanAnswer["tipus"], DocKind | null> = {
   forgalmi: "forgalmi",
   szemelyi: "szemelyi",
-  lakcim_cimes_oldal: "lakcim",
-  lakcim_azonosito_oldal: "lakcim",
+  lakcimkartya: "lakcim",
   jogositvany: "jogositvany",
   mas: null,
 }
@@ -18,9 +17,14 @@ export type Evaluation =
   | { ok: false; code: ScanErrorCode; detected?: DocKind }
 
 export function evaluateAnswer(slot: ScanSlot, answer: ScanAnswer, ownerType: OwnerTypeValue, now?: Date): Evaluation {
-  if (answer.tipus === "lakcim_azonosito_oldal") return { ok: false, code: "AZONOSITO_OLDAL" }
+  const { kind } = SLOT_INFO[slot]
   const detected = KIND_OF[answer.tipus]
-  if (detected !== SLOT_INFO[slot].kind) {
+  if (detected !== kind) {
+    // A lakcímkártya hivatalosan "hatósági igazolvány", ezért más típusnak is tűnhet: a kiolvasott cím dönt
+    if (kind === "lakcim" && (detected === "szemelyi" || detected === null)) {
+      const fields = normalizeFields(slot, answer.mezok, ownerType, false, now)
+      if (Object.keys(fields).length > 0) return { ok: true, fields }
+    }
     return { ok: false, code: "ROSSZ_OKMANY", ...(detected ? { detected } : {}) }
   }
   const good = answer.minoseg === "jo"
@@ -28,6 +32,7 @@ export function evaluateAnswer(slot: ScanSlot, answer: ScanAnswer, ownerType: Ow
   const found = Object.keys(fields).length
   const enough = good ? found > 0 : found * 2 >= SLOT_INFO[slot].fields.length
   if (enough) return { ok: true, fields }
+  if (kind === "lakcim" && good) return { ok: false, code: "NINCS_LAKCIM" }
   return {
     ok: false,
     code: answer.minoseg === "csillogo" ? "CSILLOG" : answer.minoseg === "levagott" ? "LEVAGOTT" : "OLVASHATATLAN",

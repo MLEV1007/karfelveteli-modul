@@ -159,10 +159,10 @@ test("nem kép, túl kicsi, túl nagy fájl: a fizetős hívásig el sem jut", a
   assert.equal(fake.calls.length, 0)
 })
 
-test("homályos fotó, azonosítós oldal, másik okmány", async () => {
+test("homályos fotó, cím nélküli oldal, másik okmány", async () => {
   const { phone } = await pair()
   assert.equal((await phone.scan("telefon", "forgalmi_1", await photo(SCENARIO.blurry))).data.code, "OLVASHATATLAN")
-  assert.equal((await phone.scan("telefon", "tulaj_lakcim", await photo(SCENARIO.addressBack))).data.code, "AZONOSITO_OLDAL")
+  assert.equal((await phone.scan("telefon", "tulaj_lakcim", await photo(SCENARIO.addressBack))).data.code, "NINCS_LAKCIM")
   const wrong = await phone.scan("telefon", "forgalmi_1", await photo(SCENARIO.licence))
   assert.equal(wrong.data.code, "ROSSZ_OKMANY")
   assert.equal(wrong.data.alternative, "vezeto_jogositvany")

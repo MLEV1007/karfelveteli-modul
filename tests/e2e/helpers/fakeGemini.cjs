@@ -27,7 +27,7 @@ const DOCS = {
     },
   },
   szemelyi: { tipus: "szemelyi", mezok: { ownerName: f("MINTA JÁNOS"), idOrTaxNumber: f("123456AB") } },
-  lakcim: { tipus: "lakcim_cimes_oldal", mezok: { ownerAddress: f("2890 Tata, Minta utca 1."), driverAddress: f("2800 Tatabánya, Próba tér 2.") } },
+  lakcim: { tipus: "lakcimkartya", mezok: { ownerAddress: f("2890 Tata, Minta utca 1."), driverAddress: f("2800 Tatabánya, Próba tér 2.") } },
   jogositvany: {
     tipus: "jogositvany",
     mezok: { driverName: f("MINTA JÁNOS"), driverBirthDate: f("1980-02-03"), driverLicenseNumber: f("AB123456"), driverLicenseValidUntil: f("2031-01-01") },
@@ -61,7 +61,7 @@ function createFakeGemini() {
       const good = { ...DOCS[kind], minoseg: "jo" }
       switch (width) {
         case SCENARIO.blurry: return send(empty(DOCS[kind].tipus, "homalyos"))
-        case SCENARIO.addressBack: return send(empty("lakcim_azonosito_oldal", "jo"))
+        case SCENARIO.addressBack: return send(empty("lakcimkartya", "jo"))
         case SCENARIO.licence: return send({ ...DOCS.jogositvany, minoseg: "jo" })
         case SCENARIO.slow: return setTimeout(() => send(good), 1500)
         // Az elsődleges modell hibázik, a tartalék válaszol

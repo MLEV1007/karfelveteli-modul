@@ -105,7 +105,7 @@ export const SLOT_INFO: Record<ScanSlot, SlotInfo> = {
   tulaj_lakcim: {
     kind: "lakcim",
     label: "Tulajdonos lakcímkártyája",
-    hint: "Csak a címet tartalmazó oldalt fotózza le. A személyi azonosítós oldal nem kell.",
+    hint: "Azt az oldalát fotózza le, amelyen a lakóhely címe olvasható. A másik oldalra nincs szükség.",
     fields: ["ownerAddress"],
   },
   vezeto_jogositvany: {
@@ -117,7 +117,7 @@ export const SLOT_INFO: Record<ScanSlot, SlotInfo> = {
   vezeto_lakcim: {
     kind: "lakcim",
     label: "Vezető lakcímkártyája",
-    hint: "Csak a címet tartalmazó oldalt fotózza le. A személyi azonosítós oldal nem kell.",
+    hint: "Azt az oldalát fotózza le, amelyen a lakóhely címe olvasható. A másik oldalra nincs szükség.",
     fields: ["driverAddress"],
   },
 }
@@ -154,7 +154,7 @@ export const SCAN_ERROR_MESSAGES = {
   LEVAGOTT: "Az okmány egy része lemaradt a képről. Fotózza le úgy, hogy mind a négy sarka látsszon.",
   KICSI_KEP: "Túl kicsi a kép. Fotózza le közelebbről.",
   ROSSZ_OKMANY: "Ez nem a kért okmánynak tűnik.",
-  AZONOSITO_OLDAL: "Ez a lakcímkártya személyi azonosítós oldala. Arra nincs szükség, a címet tartalmazó oldalt fotózza le.",
+  NINCS_LAKCIM: "Ezen az oldalon nem találtunk lakcímet. Fordítsa meg a kártyát, és azt az oldalt fotózza le, amelyen a lakóhely címe olvasható.",
   ROSSZ_KEP: "Ezt a képet nem tudjuk megnyitni. Készítsen új fotót.",
   TUL_NAGY: "Túl nagy a kép. Készítsen új fotót.",
   TUL_SOK_KEP: "Elérte a fotók számának határát. A hiányzó adatokat kézzel töltheti ki.",

@@ -68,7 +68,7 @@ export const POST = guarded("scan", async (req: NextRequest) => {
   }
 
   const result = evaluateAnswer(slot, read.answer, session.plan.ownerType)
-  log(result.ok ? "ok" : result.code, { ...read.usage, failures: read.failures })
+  log(result.ok ? "ok" : result.code, { tipus: read.answer.tipus, minoseg: read.answer.minoseg, ...read.usage, failures: read.failures })
   if (!result.ok) {
     // Felajánljuk, hogy a képet annak olvassuk be, aminek látszik (ha az is szerepel a listán)
     const alternative = result.detected
