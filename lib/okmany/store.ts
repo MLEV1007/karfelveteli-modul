@@ -1,6 +1,6 @@
-// Ideiglenes munkamenet-tár: munkamenetenként EGY Redis-hash, automatikus lejárattal.
-// Fejlesztői gépen (Redis nélkül) memóriában él; élesben Redis nélkül a funkció nem érhető el.
-import { Redis } from "@upstash/redis"
+// Ideiglenes munkamenet-tár: munkamenetenként EGY sor a TempEntry táblában, lejárattal.
+// Fejlesztői gépen memóriában él, élesben a Postgres-adatbázisban.
+import { prisma } from "../db"
 
 export interface ScanStore {
   create(id: string, fields: Record<string, string>, ttlSeconds: number): Promise<void>
@@ -22,57 +22,66 @@ export interface ScanStore {
 const key = (id: string) => `okm:s:${id}`
 const misc = (k: string) => `okm:x:${k}`
 
-const SET_ONCE = `if redis.call('EXISTS',KEYS[1])==0 then return false end
-redis.call('HSETNX',KEYS[1],ARGV[1],ARGV[2])
-return redis.call('HGET',KEYS[1],ARGV[1])`
-const SET_ALIVE = `if redis.call('EXISTS',KEYS[1])==0 then return 0 end
-redis.call('HSET',KEYS[1],ARGV[1],ARGV[2])
-return 1`
-const INCR_ALIVE = `if redis.call('EXISTS',KEYS[1])==0 then return -1 end
-return redis.call('HINCRBY',KEYS[1],ARGV[1],1)`
-const CREATE = `redis.call('HSET',KEYS[1],unpack(ARGV,2))
-redis.call('EXPIRE',KEYS[1],ARGV[1])
-return 1`
-const COUNT = `local n=redis.call('INCR',KEYS[1])
-if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end
-return n`
+type FieldsRow = { fields: Record<string, string> }
 
-export class RedisScanStore implements ScanStore {
-  constructor(private redis: Redis) {}
+/** A lejárt sort minden művelet nem létezőnek tekinti; a fizikai törlést a kérésszámláló végzi (lib/pgRateLimit.ts). */
+export class PgScanStore implements ScanStore {
   async create(id: string, fields: Record<string, string>, ttl: number) {
-    await this.redis.eval(CREATE, [key(id)], [String(ttl), ...Object.entries(fields).flat()])
+    await prisma.$executeRaw`
+      INSERT INTO "TempEntry" ("key", "fields", "expiresAt")
+      VALUES (${key(id)}, ${JSON.stringify(fields)}::jsonb, now() + ${ttl}::int * interval '1 second')`
   }
   async getAll(id: string) {
-    // Automatikus értelmezés nélkül a kliens lapos [mező, érték, …] tömböt ad vissza (nem objektumot)
-    const raw = (await this.redis.hgetall(key(id))) as unknown as string[] | Record<string, string> | null
-    if (!raw) return null
-    if (!Array.isArray(raw)) return raw
-    if (raw.length === 0) return null
-    const out: Record<string, string> = {}
-    for (let i = 0; i < raw.length; i += 2) out[raw[i]] = raw[i + 1]
-    return out
+    const rows = await prisma.$queryRaw<FieldsRow[]>`
+      SELECT "fields" FROM "TempEntry" WHERE "key" = ${key(id)} AND "expiresAt" > now()`
+    return rows[0]?.fields ?? null
   }
   async setOnce(id: string, field: string, value: string) {
-    return (await this.redis.eval(SET_ONCE, [key(id)], [field, value])) as string | null
+    // Az összefűzésnél a jobb oldal nyer, ezért a már meglévő érték marad
+    const rows = await prisma.$queryRaw<{ value: string }[]>`
+      UPDATE "TempEntry" SET "fields" = jsonb_build_object(${field}::text, ${value}::text) || "fields"
+      WHERE "key" = ${key(id)} AND "expiresAt" > now()
+      RETURNING "fields" ->> ${field}::text AS value`
+    return rows[0]?.value ?? null
   }
   async setIfAlive(id: string, field: string, value: string) {
-    return Number(await this.redis.eval(SET_ALIVE, [key(id)], [field, value])) === 1
+    const changed = await prisma.$executeRaw`
+      UPDATE "TempEntry" SET "fields" = "fields" || jsonb_build_object(${field}::text, ${value}::text)
+      WHERE "key" = ${key(id)} AND "expiresAt" > now()`
+    return changed === 1
   }
   async increment(id: string, field: string) {
-    const n = Number(await this.redis.eval(INCR_ALIVE, [key(id)], [field]))
-    return n < 0 ? null : n
+    const rows = await prisma.$queryRaw<{ value: string }[]>`
+      UPDATE "TempEntry" SET "fields" = "fields" ||
+        jsonb_build_object(${field}::text, (coalesce(("fields" ->> ${field}::text)::int, 0) + 1)::text)
+      WHERE "key" = ${key(id)} AND "expiresAt" > now()
+      RETURNING "fields" ->> ${field}::text AS value`
+    return rows[0] ? Number(rows[0].value) : null
   }
   async remove(id: string) {
-    await this.redis.del(key(id))
+    await prisma.$executeRaw`DELETE FROM "TempEntry" WHERE "key" = ${key(id)}`
   }
   async count(k: string, ttl: number) {
-    return Number(await this.redis.eval(COUNT, [misc(k)], [String(ttl)]))
+    const rows = await prisma.$queryRaw<{ count: number }[]>`
+      INSERT INTO "TempEntry" AS t ("key", "count", "expiresAt")
+      VALUES (${misc(k)}, 1, now() + ${ttl}::int * interval '1 second')
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE WHEN t."expiresAt" <= now() THEN 1 ELSE t."count" + 1 END,
+        "expiresAt" = CASE WHEN t."expiresAt" <= now() THEN excluded."expiresAt" ELSE t."expiresAt" END
+      RETURNING t."count"`
+    return rows[0].count
   }
   async setFlag(k: string, ttl: number) {
-    return (await this.redis.set(misc(k), "1", { ex: ttl, nx: true })) === "OK"
+    const changed = await prisma.$executeRaw`
+      INSERT INTO "TempEntry" AS t ("key", "expiresAt")
+      VALUES (${misc(k)}, now() + ${ttl}::int * interval '1 second')
+      ON CONFLICT ("key") DO UPDATE SET "expiresAt" = excluded."expiresAt" WHERE t."expiresAt" <= now()`
+    return changed === 1
   }
   async hasFlag(k: string) {
-    return (await this.redis.exists(misc(k))) === 1
+    const rows = await prisma.$queryRaw<unknown[]>`
+      SELECT 1 FROM "TempEntry" WHERE "key" = ${misc(k)} AND "expiresAt" > now()`
+    return rows.length > 0
   }
 }
 
@@ -140,17 +149,6 @@ export class MemoryScanStore implements ScanStore {
 // A dev szerver útvonalanként külön modulpéldányt tölthet be, ezért a tár a globalThis-en él
 const holder = globalThis as unknown as { __okmanyStore?: ScanStore }
 
-export function getScanStore(): ScanStore | null {
-  if (holder.__okmanyStore) return holder.__okmanyStore
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
-  if (url && token) {
-    // Az értékeket magunk kódoljuk, az automatikus JSON-értelmezés számmá alakítaná a szövegeket
-    holder.__okmanyStore = new RedisScanStore(new Redis({ url, token, automaticDeserialization: false }))
-  } else if (process.env.NODE_ENV !== "production") {
-    holder.__okmanyStore = new MemoryScanStore()
-  } else {
-    return null
-  }
-  return holder.__okmanyStore
+export function getScanStore(): ScanStore {
+  return (holder.__okmanyStore ??= process.env.NODE_ENV === "production" ? new PgScanStore() : new MemoryScanStore())
 }

@@ -79,7 +79,7 @@ test("admin login limiter: hiányzó limiter élesben 503 (fail-closed), hiba es
   } finally {
     ;(process.env as Record<string, string>).NODE_ENV = prev
   }
-  const boom: LimiterLike = { limit: async () => { throw new Error("redis") } }
+  const boom: LimiterLike = { limit: async () => { throw new Error("adatbázis") } }
   const r2 = await enforceAdminAuthRateLimit("login", "1.1.1.1", "h", { pair: boom, account: boom, ip: boom })
   assert.equal(r2?.status, 503)
 })

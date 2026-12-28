@@ -1,54 +1,41 @@
 import { NextRequest, NextResponse } from "next/server"
-import { Ratelimit } from "@upstash/ratelimit"
-import { Redis } from "@upstash/redis"
 import { clientIp } from "./clientIp"
+import { pgSlidingWindow, type LimiterLike } from "./pgRateLimit"
+
+export type { LimiterLike }
 
 // IP alapú (NEM token alapú), hogy lejárt/idegen tokennel se lehessen spammelni.
-// Minden limiter külön Redis-kulcs-előtagot (prefix) kap, így a számlálók függetlenek.
-const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
-const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
+// Minden limiter külön kulcs-előtagot (prefix) kap, így a számlálók függetlenek.
+const MINUTE = 60
+const HOUR = 60 * MINUTE
 
-function createLimiter(
-  prefix: string | undefined,
-  limiter: ReturnType<typeof Ratelimit.slidingWindow>
-): Ratelimit | null {
-  if (!(redisUrl && redisToken)) return null
-  try {
-    return new Ratelimit({
-      redis: Redis.fromEnv(),
-      limiter,
-      analytics: true,
-      ...(prefix ? { prefix } : {}),
-    })
-  } catch (error) {
-    console.error("Rate limiter inicializálási hiba:", error)
-    return null
-  }
+/** A számlálók a Postgres-adatbázisban élnek; fejlesztői gépen nincs korlátozás. */
+function createLimiter(prefix: string, max: number, windowSeconds: number): LimiterLike | null {
+  return process.env.NODE_ENV === "production" ? pgSlidingWindow(prefix, max, windowSeconds) : null
 }
 
-// Max 10 kérés / IP / óra (a prefix szándékosan az alapértelmezett maradt, hogy a
-// már futó számlálók ne nullázódjanak a telepítéskor).
-const ratelimit = createLimiter(undefined, Ratelimit.slidingWindow(10, "1 h"))
+// Max 10 kérés / IP / óra
+const ratelimit = createLimiter("rl:bekuldes", 10, HOUR)
 
 // Kliens-oldali hibanapló: szigorúbb, külön kulcs — 20 kérés / IP / 10 perc.
-const clientLogRatelimit = createLimiter("rl:client-log", Ratelimit.slidingWindow(20, "10 m"))
+const clientLogRatelimit = createLimiter("rl:client-log", 20, 10 * MINUTE)
 
 async function enforce(
-  limiter: Ratelimit | null,
+  limiter: LimiterLike | null,
   req: NextRequest,
   tooManyMessage: string
 ): Promise<NextResponse | null> {
   if (!limiter) {
     if (process.env.NODE_ENV === "production") {
       console.error(
-        "Rate limiting blokkolva: hiányzó vagy érvénytelen Redis konfiguráció élő környezetben"
+        "Rate limiting blokkolva: nincs elérhető számláló élő környezetben"
       )
       return NextResponse.json(
         { error: "A szolgáltatás átmenetileg nem elérhető." },
         { status: 503 }
       )
     }
-    console.warn("Rate limiting kihagyva (dev mode) — Redis konfiguráció hiányzik")
+    console.warn("Rate limiting kihagyva (dev mode)")
     return null
   }
 
@@ -83,20 +70,16 @@ export async function enforceClientLogRateLimit(req: NextRequest): Promise<NextR
 // Admin bejelentkezés (jelszó- és 2FA-lépés): külön kulcs-előtagok, a meglévő limitek érintetlenek.
 // Három limiter: (1) SZIGORÚ: IP + fiók kulcs (5 / 15 perc) — a támadó IP-jét zárja ki, a valódi admint nem;
 // (2) fiók-szintű, engedékeny (20 / 15 perc) — csak elosztott találgatás ellen, így egy idegen nem tudja
-// kizárni a valódi admint; (3) IP-szintű (10 / 15 perc). Fail-closed élesben (és ha a Redis hibázik).
+// kizárni a valódi admint; (3) IP-szintű (10 / 15 perc). Fail-closed élesben (és ha az adatbázis hibázik).
 // ---------------------------------------------------------------------------------------------
-const adminLoginPairLimiter = createLimiter("rl:admin-login-pair", Ratelimit.slidingWindow(5, "15 m"))
-const adminLoginAccountLimiter = createLimiter("rl:admin-login-acct2", Ratelimit.slidingWindow(20, "15 m"))
-const adminLoginIpLimiter = createLimiter("rl:admin-login-ip", Ratelimit.slidingWindow(10, "15 m"))
-const admin2faPairLimiter = createLimiter("rl:admin-2fa-pair", Ratelimit.slidingWindow(5, "15 m"))
-const admin2faAccountLimiter = createLimiter("rl:admin-2fa-acct2", Ratelimit.slidingWindow(20, "15 m"))
-const admin2faIpLimiter = createLimiter("rl:admin-2fa-ip", Ratelimit.slidingWindow(10, "15 m"))
+const adminLoginPairLimiter = createLimiter("rl:admin-login-pair", 5, 15 * MINUTE)
+const adminLoginAccountLimiter = createLimiter("rl:admin-login-acct2", 20, 15 * MINUTE)
+const adminLoginIpLimiter = createLimiter("rl:admin-login-ip", 10, 15 * MINUTE)
+const admin2faPairLimiter = createLimiter("rl:admin-2fa-pair", 5, 15 * MINUTE)
+const admin2faAccountLimiter = createLimiter("rl:admin-2fa-acct2", 20, 15 * MINUTE)
+const admin2faIpLimiter = createLimiter("rl:admin-2fa-ip", 10, 15 * MINUTE)
 
 export type AdminAuthScope = "login" | "2fa"
-
-export interface LimiterLike {
-  limit(key: string): Promise<{ success: boolean; reset: number }>
-}
 
 export interface AdminAuthLimiters {
   pair: LimiterLike | null
@@ -112,7 +95,7 @@ const ADMIN_AUTH_LIMITERS: Record<AdminAuthScope, AdminAuthLimiters> = {
 /**
  * Visszaad egy NextResponse-t (429/503), ha a kérést el kell utasítani, különben null.
  * `accountKey`: login esetén az e-mail (kisbetűs) SHA-256 hash-e, 2fa esetén az adminId — nyers e-mail nem
- * kerül a Redis-be. `ip` null esetén közös "unknown" vödör. A `limiters` paraméter teszteléshez cserélhető.
+ * kerül a tárba. `ip` null esetén közös "unknown" vödör. A `limiters` paraméter teszteléshez cserélhető.
  */
 export async function enforceAdminAuthRateLimit(
   scope: AdminAuthScope,
@@ -125,14 +108,14 @@ export async function enforceAdminAuthRateLimit(
   if (!pair || !account || !byIp) {
     if (process.env.NODE_ENV === "production") {
       console.error(
-        "Admin rate limiting blokkolva: hiányzó vagy érvénytelen Redis konfiguráció élő környezetben"
+        "Admin rate limiting blokkolva: nincs elérhető számláló élő környezetben"
       )
       return NextResponse.json(
         { error: "A szolgáltatás átmenetileg nem elérhető." },
         { status: 503, headers: { "Cache-Control": "no-store" } }
       )
     }
-    console.warn("Admin rate limiting kihagyva (dev mode) — Redis konfiguráció hiányzik")
+    console.warn("Admin rate limiting kihagyva (dev mode)")
     return null
   }
 
@@ -167,9 +150,9 @@ export async function enforceAdminAuthRateLimit(
 // sok ügyfél ugyanarról az IP-címről (közös wifi) érkezik; a költséget a munkamenetenkénti és a
 // napi képkorlát fogja vissza (lib/okmany/config.ts).
 // ---------------------------------------------------------------------------------------------
-const okmanyStartLimiter = createLimiter("rl:okmany-start", Ratelimit.slidingWindow(30, "1 h"))
-const okmanyClaimLimiter = createLimiter("rl:okmany-claim", Ratelimit.slidingWindow(60, "1 h"))
-const okmanyStaffLimiter = createLimiter("rl:okmany-staff", Ratelimit.slidingWindow(5, "15 m"))
+const okmanyStartLimiter = createLimiter("rl:okmany-start", 30, HOUR)
+const okmanyClaimLimiter = createLimiter("rl:okmany-claim", 60, HOUR)
+const okmanyStaffLimiter = createLimiter("rl:okmany-staff", 5, 15 * MINUTE)
 
 const OKMANY_LIMITERS = { start: okmanyStartLimiter, claim: okmanyClaimLimiter, staff: okmanyStaffLimiter }
 
