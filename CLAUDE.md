@@ -40,7 +40,7 @@ CLOUDFLARE_R2_* (fotók, R2)
 - Az admin törlés audit-bejegyzése (`REPORT_DELETE`) csak referenciaszámot, admin azonosítót és időpontot tartalmaz
 
 ## Okmányfotós kitöltés
-- Kapcsoló: `OKMANY_ENABLED` (üres = ki, `munkatars`, `mindenki`); további változók a `.env.local.example`-ben. A `mindenki` csak jogi jóváhagyás után állítható be
+- Kapcsoló: `OKMANY_ENABLED` (üres = ki, `munkatars`, `mindenki`); további változók a `.env.local.example`-ben. Élesben `mindenki` (a megrendelő döntése, 2026-12-28); a fotózás előtt kötelező elfogadni az AI használatát (kliensen és szerveren is ellenőrizve)
 - `lib/okmany/`: munkamenet (Upstash Redis, 15 perc, titkosítva), Gemini-hívás (`gemini.ts`, egyetlen csere-pont), ellenőrzés, összefésülés; `components/okmany/`, `app/okmany` (telefon), `app/api/okmany/*`
 - Az okmányfotó SOHA nem mentődik (sem R2, sem Supabase, sem Redis, sem napló), és nem mehet a `/api/upload-url`-en át
 - A kiolvasott adat nem kerül naplóba; a telefon nem kapja meg, csak a PC

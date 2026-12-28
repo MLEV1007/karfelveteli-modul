@@ -128,7 +128,7 @@ export default function DocumentFillPanel({ form, onApply }: DocumentFillPanelPr
   const begin = () => {
     if (!ownerType) return setError("Válassza ki, hogy magánszemély vagy cég a tulajdonos.")
     if (ownerType !== "CEG" && !sameDriver) return setError("Válassza ki, hogy a tulajdonos vezetett-e.")
-    if (!consent) return setError("A fotózáshoz hozzájárulás szükséges. Enélkül kézzel töltheti ki az űrlapot.")
+    if (!consent) return setError("A fotós kitöltéshez el kell fogadnia az AI használatát. Enélkül kézzel töltheti ki az űrlapot.")
     const nextPlan: ScanPlan = { ownerType, driverSameAsOwner: ownerType !== "CEG" && sameDriver === "igen" }
     // Más válaszoknál a korábbi fotók másra vonatkozhatnak: tiszta lappal indul
     setResults({})
@@ -235,8 +235,11 @@ export default function DocumentFillPanel({ form, onApply }: DocumentFillPanelPr
               onChange={(e) => setConsent(e.target.checked)}
               label={
                 <>
-                  Hozzájárulok, hogy a lefotózott okmányokat a rendszer a Google Gemini szolgáltatásával kiolvassa. A képet nem
-                  mentjük el. A Google a képet és a kiolvasott adatot legfeljebb 55 napig megőrizheti visszaélések kiszűrésére. A
+                  <strong>
+                    Elfogadom, hogy az egyszerűbb és gyorsabb ügyintézés érdekében a rendszer mesterséges intelligenciát (AI)
+                    használ.
+                  </strong>{" "}
+                  Hozzájárulok, hogy a lefotózott okmányokat a Google Gemini szolgáltatása kiolvassa. A képet nem mentjük el. A Google a képet és a kiolvasott adatot legfeljebb 55 napig megőrizheti visszaélések kiszűrésére. A
                   fotózás önkéntes, az adatok kézzel is megadhatók. Más személy okmányát csak az ő beleegyezésével fotózom le.{" "}
                   <a href="https://www.m1szerviztata.hu/adatkezeles/" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 dark:text-blue-300">
                     Adatkezelési tájékoztató

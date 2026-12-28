@@ -21,7 +21,7 @@ async function openPanel(page: Page, sameDriver = true) {
 async function openQr(page: Page): Promise<string> {
   // A QR-kód ugyanazt a linket tartalmazza, amit a szerver válaszából a kliens összerak
   const response = page.waitForResponse((r) => r.url().endsWith("/api/okmany/session") && r.request().method() === "POST")
-  await page.getByLabel(/Hozzájárulok, hogy a lefotózott/).check()
+  await page.getByLabel(/Elfogadom, hogy .*mesterséges intelligenciát \(AI\)/).check()
   await page.getByRole("button", { name: /QR-kód megjelenítése|Tovább a fotózáshoz/ }).click()
   const { token } = await (await response).json()
   return `/okmany#k=${token}`
@@ -45,7 +45,7 @@ test.describe("Okmányfotós kitöltés", () => {
     await openPanel(page)
     // Hozzájárulás nélkül nem indul
     await page.getByRole("button", { name: "QR-kód megjelenítése" }).click()
-    await expect(page.getByRole("alert").filter({ hasText: "hozzájárulás szükséges" })).toBeVisible()
+    await expect(page.getByRole("alert").filter({ hasText: "el kell fogadnia az AI használatát" })).toBeVisible()
 
     const link = await openQr(page)
     await expect(page.getByAltText(/QR-kód az okmányok/)).toBeVisible()
