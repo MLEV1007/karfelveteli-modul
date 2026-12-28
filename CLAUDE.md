@@ -39,6 +39,14 @@ CLOUDFLARE_R2_* (fotók, R2)
 - Kárfelvétel szerkesztés, dokumentum-újragenerálás, és végleges törlés (`DELETE /api/admin/kitoltesek/[id]`, gépelt referenciaszám-megerősítéssel): az adatbázis sor, az audit-diffek és a fájlok (R2 fotók, Supabase Storage aláírások/PDF-ek) törlődnek
 - Az admin törlés audit-bejegyzése (`REPORT_DELETE`) csak referenciaszámot, admin azonosítót és időpontot tartalmaz
 
+## Okmányfotós kitöltés
+- Kapcsoló: `OKMANY_ENABLED` (üres = ki, `munkatars`, `mindenki`); további változók a `.env.local.example`-ben. Élesben `mindenki` (a megrendelő döntése, 2026-12-28); a fotózás előtt kötelező elfogadni az AI használatát (kliensen és szerveren is ellenőrizve)
+- `lib/okmany/`: munkamenet (Upstash Redis, 15 perc, titkosítva), Gemini-hívás (`gemini.ts`, egyetlen csere-pont), ellenőrzés, összefésülés; `components/okmany/`, `app/okmany` (telefon), `app/api/okmany/*`
+- Az okmányfotó SOHA nem mentődik (sem R2, sem Supabase, sem Redis, sem napló), és nem mehet a `/api/upload-url`-en át
+- A kiolvasott adat nem kerül naplóba; a telefon nem kapja meg, csak a PC
+- A fotózás nem számít okmánymásolatnak: a `consentToPhotocopy` mezőt nem módosíthatja
+- Pontossági próba: `scripts/okmany-proba.ts`
+
 ## Projekthatárok (v1)
 - NEM kell hiteles elektronikus aláírás (eIDAS)
 - NEM kell fizetési integráció

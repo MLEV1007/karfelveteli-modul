@@ -161,3 +161,21 @@ export async function enforceAdminAuthRateLimit(
   }
   return null
 }
+
+// ---------------------------------------------------------------------------------------------
+// Okmányfotós kitöltés: külön kulcs-előtagok. Az indítási korlát szándékosan bő, mert a műhelyben
+// sok ügyfél ugyanarról az IP-címről (közös wifi) érkezik; a költséget a munkamenetenkénti és a
+// napi képkorlát fogja vissza (lib/okmany/config.ts).
+// ---------------------------------------------------------------------------------------------
+const okmanyStartLimiter = createLimiter("rl:okmany-start", Ratelimit.slidingWindow(30, "1 h"))
+const okmanyClaimLimiter = createLimiter("rl:okmany-claim", Ratelimit.slidingWindow(60, "1 h"))
+const okmanyStaffLimiter = createLimiter("rl:okmany-staff", Ratelimit.slidingWindow(5, "15 m"))
+
+const OKMANY_LIMITERS = { start: okmanyStartLimiter, claim: okmanyClaimLimiter, staff: okmanyStaffLimiter }
+
+export async function enforceOkmanyRateLimit(
+  req: NextRequest,
+  scope: keyof typeof OKMANY_LIMITERS
+): Promise<NextResponse | null> {
+  return enforce(OKMANY_LIMITERS[scope], req, "Túl sok kérés érkezett. Várjon egy kicsit, vagy töltse ki kézzel az adatokat.")
+}

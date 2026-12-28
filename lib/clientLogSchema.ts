@@ -14,6 +14,9 @@ export const CLIENT_LOG_EVENTS = [
   "submit_network_error",
   "submit_timeout",
   "submit_server_error",
+  "okmany_start",
+  "okmany_apply",
+  "okmany_scan_error",
 ] as const
 
 export type ClientLogEvent = (typeof CLIENT_LOG_EVENTS)[number]

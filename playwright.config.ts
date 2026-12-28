@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test"
 // Supabase, Resend vagy Upstash. A webServer alá csak hamis, lokális értékek kerülnek
 // (a futtatás idejére, a folyamat környezetébe) — titok nem kerül fájlba.
 const PORT = Number(process.env.E2E_PORT ?? 3100)
+const FAKE_GEMINI_PORT = PORT + 1
 const BASE_URL = `http://localhost:${PORT}`
 
 export default defineConfig({
@@ -25,7 +26,12 @@ export default defineConfig({
     { name: "iphone-14-webkit", use: { ...devices["iPhone 14"] } },
     { name: "pixel-7-chromium", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
+  webServer: [{
+    // Hamis képolvasó: a tesztek nem hívják a fizetős Gemini API-t
+    command: `node tests/e2e/helpers/fakeGemini.cjs ${FAKE_GEMINI_PORT}`,
+    port: FAKE_GEMINI_PORT,
+    reuseExistingServer: !process.env.CI,
+  }, {
     command: `npx next dev -p ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
@@ -44,6 +50,11 @@ export default defineConfig({
       // Admin auth: nyilvánvalóan hamis, csak teszthez való értékek (nem valódi titkok)
       ADMIN_SESSION_SECRET: "e2e-fake-admin-session-secret-not-real-0123456789",
       ADMIN_TOTP_ENC_KEY: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      // Okmányfotós kitöltés, hamis képolvasóval
+      OKMANY_ENABLED: "mindenki",
+      OKMANY_ENC_KEY: "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
+      GEMINI_API_KEY: "e2e-fake",
+      GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${FAKE_GEMINI_PORT}`,
     },
-  },
+  }],
 })
