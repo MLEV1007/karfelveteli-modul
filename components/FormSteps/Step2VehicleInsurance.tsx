@@ -12,6 +12,7 @@ import {
   dateOnlySchema,
   sortedInsuranceOptions,
   sortedInsurerNameOptions,
+  vehicleYearSchema,
   type InsuranceCompanyValue,
 } from "@/lib/validation"
 
@@ -22,7 +23,7 @@ export const step2Schema = z
     vehiclePlate: z.string().min(3, "Érvénytelen rendszám"),
     vehicleMake: z.string().min(1, "Kötelező mező"),
     vehicleModel: z.string().min(1, "Kötelező mező"),
-    vehicleYear: z.coerce.number().min(1970).max(2026).optional(),
+    vehicleYear: vehicleYearSchema,
     vehicleVin: z
       .string()
       .length(17, "A VIN szám pontosan 17 karakter hosszú")
